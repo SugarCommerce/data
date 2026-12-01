@@ -35,6 +35,9 @@ library's Query.
 * Keep each table for so many days -- a registry of tables, each cleared a
   batch at a time within a limit and a time budget, with a preview of what
   is due that shares the deletion's WHERE, and a daily job
+* Keep the distinct values of a column -- the countries customers are in --
+  in an option, current as rows are written, so a filter dropdown reads no
+  table
 * Build each table's Schema once a request, not once per query, and decide
   who may read which column once per user, not per column of every row
 
@@ -245,6 +248,46 @@ which take `sweep()`'s own arguments, so what a screen lists is exactly
 what the job would remove; `remove()` asks again for that one row before it
 deletes it, and refuses a kind that is not a previewed table.
 
+## Distinct values, kept
+
+A list screen's "Country" filter wants every country anybody is in: a
+SELECT DISTINCT over the whole table on every page, for an answer that
+changes when somebody in a new country arrives and hardly ever otherwise.
+`Distinct` works it out once and keeps it in an autoloaded option:
+
+```php
+use SugarCommerce\Data\Distinct;
+
+$countries = new Distinct( 'myshop_order_countries', [
+	'table'  => 'myshop_orders',                // without $wpdb->prefix
+	'column' => 'country',
+	'prefix' => 'myshop',                       // hears myshop_add_order, _update_, _delete_
+	'object' => 'order',                        // and reads a row with myshop_get_order()
+	'split'  => [                               // optional: a list for each, `{option}_{list}`
+		'column' => 'is_test',
+		'lists'  => [ 'test' => 1, 'live' => 0 ],
+		'of'     => fn( $is_test ): string => empty( $is_test ) ? 'live' : 'test',
+	],
+	'clean'  => 'myshop_sanitize_country',      // a new row's value
+	'ready'  => 'myshop_tables_installed',
+] );
+$countries->listen();                           // every request
+
+$countries->get( 'live' );                      // [ 'DE', 'FR', 'US' ]
+$countries->forget();                           // worked out again when next wanted
+```
+
+A row added with a value the list has not got puts it in where it stands,
+reading nothing. A row moved to another value or list, or deleted, forgets
+the list it was in -- it may have been the last with that value, and only
+the table knows -- and a change to anything else leaves it alone. A write
+that goes round the plugin's functions is not seen, so a list is believed
+for `lifetime` (a day) and then read again. Without `split.of` a row is in
+the list whose value its column equals, a missing one being nought. `row`
+(`( int $id ): ?object`) reads a row in place of `{prefix}_get_{object}()`,
+and `added()`, `changing()`, `remember()`, `changed()` and `deleted()` can be
+called from hooks of your own in place of `listen()`.
+
 ## Built once
 
 BerlinDB builds a query's Schema -- every Column in it, booted and
@@ -333,6 +376,7 @@ other plugin bundling BerlinDB. Nothing here needs it:
   the one Schema a class, its remembered lookups and who may read what.
 * `src/Retention.php`: how long each table is kept; `src/Traits/Retention/Preview.php`
   (due, count, remove) and `Schedule.php` (the daily job).
+* `src/Distinct.php`: a column's distinct values, kept in an option.
 
 ## Requirements
 
