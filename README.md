@@ -32,6 +32,9 @@ library's Query.
 * Count attempts into a named row atomically, for rate limits
 * Clear out rows past their date a batch at a time, meta and cache with them,
   or count them first with a dry run
+* Keep each table for so many days -- a registry of tables, each cleared a
+  batch at a time within a limit and a time budget, with a preview of what
+  is due that shares the deletion's WHERE, and a daily job
 * Build each table's Schema once a request, not once per query, and decide
   who may read which column once per user, not per column of every row
 
@@ -149,6 +152,8 @@ $query->claim( [ 'event_ref' => $ref ] );  // the id, or null when another reque
 $query->retake( $id, [ 'failed' => 0, 'pending' => 300 ], [ 'status' => 'pending' ] ); // one retry only
 $query->tally( [ 'bucket' => $hash ], 'hits', [ 'date_expires' => $expires ] );       // the count, this one included
 $query->sweep( 'date_created', $cutoff, except: [ 'type' => $kept ], limit: 5000 );   // rows removed
+$query->sweep_ids( 'date_created', $cutoff, limit: 50 );  // the ids it would remove, oldest first
+$query->sweep_count( 'date_created', $cutoff );           // how many, with no limit
 ```
 
 `query()` puts the id after any single sort column, in the same direction,
@@ -175,6 +180,70 @@ $query->forget_items( $ids ); // cached copies dropped, lists and lookups by oth
 It drops the rows from the group BerlinDB really caches them in (the query's
 cache group with its prefix), bumps that group's `last_changed` once, and
 does nothing while `wp_suspend_cache_invalidation()` is on.
+
+## Retention
+
+How long each table is kept, in one registry: baskets nobody paid for after
+half a year, a webhook's record after ninety days, a log after a year.
+
+```php
+use SugarCommerce\Data\Retention;
+
+$retention = ( new Retention( 'myshop', [ 'paused' => fn(): bool => myshop_legal_hold() ] ) )
+	->register( 'cart', [
+		'query'  => Queries\Cart::class,
+		'column' => 'date_modified',
+		'days'   => fn(): int => (int) apply_filters( 'myshop_cart_retention_days', 180 ),
+		'where'  => [ 'order_id' => [ 0 ] ],
+		'except' => [ 'status' => [ 'converted' ] ],
+		'name'   => fn( object $cart ): string => sprintf( __( 'Basket %d', 'myshop' ), $cart->id ),
+		'delete' => 'myshop_delete_cart',
+	] )
+	->register( 'webhook_request', [
+		'sweep' => [ Requests::class, 'prune' ], // ( string $before, int $limit ): int
+		'days'  => 365,
+		'batch' => 500,
+		'limit' => 500,
+	] );
+
+$retention->sweep();           // every table, from your daily job -- or listen() for one of its own
+$retention->clear( 'cart' );   // one table
+$retention->due( 50 );         // [ [ 'id' => 12, 'kind' => 'cart', 'name' => 'Basket 12' ], ... ]
+$retention->count();           // how many are due, from one COUNT a table
+$retention->remove( $item );   // one row due() listed, if it still is
+```
+
+| Setting | Default | |
+|---|---|---|
+| `query` | | the table's Query: an object, a class name or `( ): Query` |
+| `column` | `date_created` | the date a row is aged by |
+| `where`, `except` | none | column => value or list a row must, or must not, have |
+| `sweep` | | `( string $before, int $limit ): int`, in place of the three above, for what is not rows by a date -- entries inside a record, a store of your own |
+| `days` | 0 | an int or `( ): int`; 0 keeps everything |
+| `filter` | none | a hook the days go through |
+| `preview` | true for a `query` | whether `due()`, `count()` and `remove()` offer the table; never for a `sweep` |
+| `name` | `{id} {row id}` | `( object $row ): string`, what `due()` calls a row |
+| `delete` | `delete_item()` | `( int $id ): bool`, how `remove()` removes one -- your delete function, so your hooks fire |
+| `swept` | none | `( int $removed ): void` after a run removed something: a cache to move |
+| `batch` | 1,000 | rows one statement removes |
+| `limit` | 0 | rows one run of the table removes; 0 for as many as the budget allows |
+| `budget` | 20 | seconds one run of the table spends; no batch is started once they are spent |
+| `paused` | none | `( ): bool`; nothing is removed, or due, while it says so |
+
+`batch`, `limit`, `budget` and `paused` are also the registry's own
+settings, the defaults for every table (a registry's `paused` and a table's
+both hold), with `job` (`{prefix}_retention`) and `clock` (for tests).
+`days( $id )`, `periods()` (every table's days), `before( $id )` (the
+cut-off, '' while kept for ever) and `paused( $id )` answer what a screen
+says. `listen()` hooks the daily WP-Cron job to `sweep()` -- or to a callable
+of yours -- and keeps it scheduled from `admin_init`; `schedule()` and
+`unschedule()` are for activation and deactivation. A hooked run that stops
+with a full batch behind it runs again in a minute.
+
+The preview reads through the query's `sweep_ids()` and `sweep_count()`,
+which take `sweep()`'s own arguments, so what a screen lists is exactly
+what the job would remove; `remove()` asks again for that one row before it
+deletes it, and refuses a kind that is not a previewed table.
 
 ## Built once
 
@@ -249,6 +318,10 @@ other plugin bundling BerlinDB. Nothing here needs it:
   statement each, so two requests at once cannot both see "nothing yet".
 * A clean-up that runs away: `sweep()` deletes a bounded batch by id, so it
   cannot hold a lock on a large table or take rows a condition did not name.
+  Retention runs it within a limit and a time budget, and not at all while
+  paused.
+* A row removed from a browser: `Retention::remove()` takes only a
+  registered, previewed kind, and only a row its condition still matches.
 
 ## Layout
 
@@ -258,6 +331,8 @@ other plugin bundling BerlinDB. Nothing here needs it:
   order; `src/Traits/Query/Writes.php` (adjust, claim, retake, tally) and
   `Sweep.php` are its race-free writes and its clean-up, and `Shared.php`
   the one Schema a class, its remembered lookups and who may read what.
+* `src/Retention.php`: how long each table is kept; `src/Traits/Retention/Preview.php`
+  (due, count, remove) and `Schedule.php` (the daily job).
 
 ## Requirements
 
