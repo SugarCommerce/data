@@ -32,11 +32,14 @@ defined( 'ABSPATH' ) || exit;
 final class Installer {
 
 	/**
-	 * Whether the probe table has been seen. Only a yes is remembered.
+	 * The probe tables seen, by full name: only a yes is remembered, and a
+	 * site's, not the network's -- after switch_to_blog() the probe is
+	 * another site's table, which may not be there.
 	 *
+	 * @var array<string, true>
 	 * @since 1.0.0
 	 */
-	private bool $installed = false;
+	private array $installed = [];
 
 	/**
 	 * Constructor.
@@ -249,10 +252,6 @@ final class Installer {
 	 * @since 1.0.0
 	 */
 	public function tables_installed(): bool {
-		if ( $this->installed ) {
-			return true;
-		}
-
 		global $wpdb;
 
 		$table = $this->probe_table();
@@ -261,10 +260,18 @@ final class Installer {
 			return false;
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Whether a table exists, asked of the database itself.
-		$this->installed = (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+		if ( isset( $this->installed[ $table ] ) ) {
+			return true;
+		}
 
-		return $this->installed;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Whether a table exists, asked of the database itself.
+		if ( ! $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
+			return false;
+		}
+
+		$this->installed[ $table ] = true;
+
+		return true;
 	}
 
 	/**
@@ -274,7 +281,7 @@ final class Installer {
 	 * @since 1.0.0
 	 */
 	public function reset(): void {
-		$this->installed = false;
+		$this->installed = [];
 	}
 
 	/**

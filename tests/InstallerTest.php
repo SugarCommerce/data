@@ -273,6 +273,18 @@ final class InstallerTest extends TestCase {
 
 		$this->assertFalse( ( new Components( 'empty' ) )->installer->tables_installed(), 'Nothing registered, nothing to look for.' );
 
+		// Another site of a network, as switch_to_blog() leaves $wpdb: its
+		// own prefix, and no table yet. A yes for the first is not one for it.
+		global $wpdb;
+
+		$prefix        = $wpdb->prefix;
+		$wpdb->prefix .= '7_';
+		$elsewhere     = $installer->tables_installed();
+		$wpdb->prefix  = $prefix;
+
+		$this->assertFalse( $elsewhere, 'Another site\'s tables are asked about.' );
+		$this->assertTrue( $installer->tables_installed(), 'And this site\'s are still remembered.' );
+
 		$first = new Components( 'acme' );
 
 		$first->register( 'counter', [ 'table' => get_class( acme_get_component( 'counter' )->table ) ] );
