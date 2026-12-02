@@ -38,6 +38,8 @@ library's Query.
 * Keep the distinct values of a column -- the countries customers are in --
   in an option, current as rows are written, so a filter dropdown reads no
   table
+* Keep a row's ids at outside services -- a payment, a customer, a price
+  in test and in live -- in one table, an id belonging to one row
 * Build each table's Schema once a request, not once per query, and decide
   who may read which column once per user, not per column of every row
 
@@ -288,6 +290,53 @@ the list whose value its column equals, a missing one being nought. `row`
 and `added()`, `changing()`, `remember()`, `changed()` and `deleted()` can be
 called from hooks of your own in place of `listen()`.
 
+## Ids somewhere else
+
+An order is a checkout session and a payment at one payment service, and
+something else at the next; a price is a product and a price at each, once
+in test and once in live. A column per id per service is a migration for
+every new service. `References` keeps them as rows of one table of the
+plugin's own:
+
+| column | |
+|---|---|
+| `object_type`, `object_id` | whose id it is |
+| the service column (`gateway`, `service`, …) | where |
+| `mode` | `test`, `live`, or whatever the service calls it |
+| `ref_type`, `ref_id` | which id, and the id |
+| `date_created`, `date_modified` | |
+
+with a **unique index on (service, mode, ref_type, ref_id)** and an index
+on (object_type, object_id). Generate the table like any other.
+
+```php
+use SugarCommerce\Data\References;
+
+$refs = new References( 'myshop_gateway_refs', 'gateway' );
+
+$refs->set( 'order', $order_id, 'stripe', 'payment', 'pi_123', 'live' ); // false if another object has it
+$refs->get( 'order', $order_id, 'stripe', 'payment' );                   // 'pi_123'; '' for none
+$refs->get( 'price', $price_id, 'stripe', 'price', 'test' );             // one mode's
+$refs->find( 'stripe', 'payment', 'pi_123' );                            // [ 'object_type' => 'order', 'object_id' => 9, 'mode' => 'live' ]
+$refs->clear( 'price', $price_id, 'stripe', 'price', 'test' );          // '' for every mode's
+$refs->forget( 'order', $order_id );                                    // all of them, for a deleted row
+$refs->prime( 'order', $ids );                                          // a list's, in one query
+```
+
+An outside id is one object's. `set()` looks first and says no when
+another object has it; two writes racing past the look are settled by the
+unique index, and the loser is told false, not shown an error. That is
+what a webhook handler leans on: two deliveries describing one payment both
+find no order, both make one, and only one can record the payment's id --
+the other deletes its own and uses the winner's.
+
+Reading an object's ids is one query for all of them, cached until one is
+written; `prime()` reads a page of objects' in one. Finding the object an
+id belongs to is one read on the unique index. `set()` replaces the id an
+object had for that service, mode and type, and refuses an empty one:
+forgetting an id is `clear()`, on purpose, since one lost by accident is an
+object made twice at the service the next time anything asks.
+
 ## Built once
 
 BerlinDB builds a query's Schema -- every Column in it, booted and
@@ -377,6 +426,7 @@ other plugin bundling BerlinDB. Nothing here needs it:
 * `src/Retention.php`: how long each table is kept; `src/Traits/Retention/Preview.php`
   (due, count, remove) and `Schedule.php` (the daily job).
 * `src/Distinct.php`: a column's distinct values, kept in an option.
+* `src/References.php`: a row's ids at outside services.
 
 ## Requirements
 
