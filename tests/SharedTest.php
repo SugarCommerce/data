@@ -14,6 +14,8 @@ use Acme\Database\Queries\Widget;
 use Acme\Database\Rows\Event as EventRow;
 use Acme\Database\Schemas\Widgets;
 use SugarCommerce\Data\Tests\Support\CountedColumn;
+use SugarCommerce\Data\Tests\Support\CountedIn;
+use SugarCommerce\Data\Tests\Support\CountedParserWidget;
 use SugarCommerce\Data\Tests\Support\CountedWidget;
 use SugarCommerce\Data\Tests\Support\CountedWidgets;
 use SugarCommerce\Data\Tests\Support\GuardedEvent;
@@ -107,6 +109,62 @@ final class SharedTest extends TestCase {
 
 		$this->assertSame( $built, CountedColumn::$built, 'A later query built Columns of its own.' );
 		$this->assertNotSame( ( new Widget() )->get_schema(), ( new Event() )->get_schema() );
+	}
+
+	// ------------------------------------------------------------------
+	// Parsers described once a class.
+	// ------------------------------------------------------------------
+
+	/**
+	 * However many queries of a class are made, each parser is described
+	 * once; every query is handed its own copy, pointing at itself.
+	 *
+	 * @return void
+	 */
+	public function test_every_query_of_a_class_describes_its_parsers_once(): void {
+		$parsers = static fn( object $query ): array => ( fn() => $this->parsers )->call( $query );
+
+		$first = new CountedParserWidget();
+		$built = CountedIn::$built;
+
+		$this->assertGreaterThan( 0, $built );
+
+		for ( $i = 0; $i < 50; $i++ ) {
+			$query = new CountedParserWidget();
+
+			$this->assertSame( $query, $parsers( $query )['in']->caller );
+			$this->assertNotSame( $parsers( $first )['in'], $parsers( $query )['in'] );
+		}
+
+		$this->assertSame( $built, CountedIn::$built, 'A later query described its parsers again.' );
+		$this->assertSame( $first, $parsers( $first )['in']->caller );
+	}
+
+	/**
+	 * A query on described copies finds what a fresh one finds, and a
+	 * query of another class describes its own.
+	 *
+	 * @return void
+	 */
+	public function test_a_query_on_copied_parsers_finds_the_same_rows(): void {
+		$ids = [];
+
+		foreach ( [ 'One', 'Two', 'Three' ] as $name ) {
+			$ids[] = (int) ( new Widget() )->add_item( [ 'name' => $name ] );
+		}
+
+		new CountedParserWidget();
+
+		$args  = [
+			'id__in'  => [ $ids[0], $ids[2] ],
+			'orderby' => 'id',
+			'order'   => 'ASC',
+		];
+		$names = static fn( array $rows ): array => array_values( wp_list_pluck( $rows, 'name' ) );
+
+		$this->assertSame( [ 'One', 'Three' ], $names( ( new CountedParserWidget() )->query( $args ) ) );
+		$this->assertSame( [ 'One', 'Three' ], $names( ( new Widget() )->query( $args ) ) );
+		$this->assertSame( [ 'Two' ], $names( ( new Widget() )->query( [ 'name' => 'Two' ] ) ) );
 	}
 
 	/**

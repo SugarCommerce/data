@@ -14,6 +14,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Data\Traits\Query;
 
 use BerlinDB\Database\Kern\Schema;
+use BerlinDB\Database\Parsers\Base as Parser;
 use WeakMap;
 
 defined( 'ABSPATH' ) || exit;
@@ -51,6 +52,16 @@ trait Shared {
 	 * @since 1.0.0
 	 */
 	private static array $schemas = [];
+
+	/**
+	 * Each query class's parser descriptors, described once.
+	 *
+	 * Query class, table, alias and parser class => the descriptor.
+	 *
+	 * @var array<string, Parser>
+	 * @since 1.0.0
+	 */
+	private static array $descriptors = [];
 
 	/**
 	 * What each Schema's columns have answered.
@@ -203,6 +214,62 @@ trait Shared {
 		self::$answers[ $schema ]['allowed'][ $method ][ $user ] = array_filter( $allowed );
 
 		return self::$answers[ $schema ]['allowed'][ $method ][ $user ];
+	}
+
+	/**
+	 * Make a class BerlinDB asks for -- a query's parser descriptors from
+	 * a copy of the first.
+	 *
+	 * Every query object describes its parsers afresh: eight of them, each
+	 * building its operators and sanitising an empty query, before the
+	 * query has been asked anything. A page that reads a few hundred rows
+	 * by id made a few hundred query objects, and describing their parsers
+	 * was half of what the page cost. A descriptor is only read -- the
+	 * query var it owns, its keys and default, how it normalises the vars
+	 * it is handed -- and the parsers that build the SQL are made anew for
+	 * each run. So the first query of a class (and table) describes them,
+	 * and every later one is handed a copy of each, pointing at itself.
+	 *
+	 * Anything else -- a row's class, a Schema, a related query -- is made
+	 * as BerlinDB makes it.
+	 *
+	 * @param string $class    The class.
+	 * @param string $log_code What to log a failure under; '' to let it throw.
+	 * @param mixed  ...$args  What its constructor is given.
+	 *
+	 * @return object|null
+	 * @since 1.0.0
+	 */
+	#[\Override]
+	protected function instantiate_class( string $class, string $log_code = '', ...$args ): ?object {
+		$descriptor = '' === $log_code
+			&& 2 === count( $args )
+			&& [] === ( $args[0] ?? null )
+			&& $this === ( $args[1] ?? null )
+			&& is_a( $class, Parser::class, true );
+
+		if ( ! $descriptor ) {
+			return parent::instantiate_class( $class, $log_code, ...$args );
+		}
+
+		$key = static::class . '|' . $this->get_table_name() . '|' . $this->get_table_alias() . '|' . $class;
+
+		if ( ! isset( self::$descriptors[ $key ] ) ) {
+			$made = parent::instantiate_class( $class, $log_code, ...$args );
+
+			if ( ! $made instanceof Parser ) {
+				return $made;
+			}
+
+			// Kept without the query that made it, so it holds on to none.
+			$made->caller              = null;
+			self::$descriptors[ $key ] = $made;
+		}
+
+		$copy         = clone self::$descriptors[ $key ];
+		$copy->caller = $this;
+
+		return $copy;
 	}
 
 	/**

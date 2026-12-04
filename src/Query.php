@@ -49,7 +49,8 @@ defined( 'ABSPATH' ) || exit;
  * at a time and their meta with them, or with `$dry` only counts them.
  *
  * **Built once.** Every query object of a class shares one Schema, built by
- * the first, where BerlinDB builds one -- every Column in it -- for each.
+ * the first, where BerlinDB builds one -- every Column in it -- for each;
+ * and its parsers are described once, each later query handed a copy.
  * Column lookups are remembered for the Schema, and a cached row is cut
  * down to the columns the current user may read in one step, worked out
  * once for that user rather than asked of every column of every row.
