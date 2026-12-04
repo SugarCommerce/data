@@ -192,6 +192,23 @@ final class KeptTest extends TestCase {
 		$row = get_option( 'acme_kept' );
 
 		$this->assertArrayNotHasKey( 'past', $row['pieces'] );
+
+		// A moment worked out with the piece, and only then.
+		$asked = 0;
+		$until = function ( $value ) use ( &$asked ): int {
+			++$asked;
+
+			return time() + (int) $value;
+		};
+
+		$kept->remember( 'later', $this->builder( 'later', 30 ), $until );
+		$kept->remember( 'later', $this->builder( 'later', 30 ), $until );
+		$this->next_request( $kept );
+		$kept->remember( 'later', $this->builder( 'later', 30 ), $until );
+
+		$this->assertSame( 1, $asked );
+		$this->assertSame( 1, $this->built['later'] );
+		$this->assertLessThanOrEqual( time() + 30, get_option( 'acme_kept' )['pieces']['later']['expires'] );
 		$this->assertLessThanOrEqual( time() + 60, $row['pieces']['soon']['expires'] );
 	}
 

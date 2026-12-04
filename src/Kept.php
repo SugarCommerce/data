@@ -12,6 +12,8 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\Data;
 
+use Closure;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -143,21 +145,21 @@ final class Kept {
 	 *
 	 * @param string            $key     What it is, with whatever it depends on in it.
 	 * @param callable(): mixed $build   Works it out. Null and false are kept as any value.
-	 * @param int               $expires Unix time it goes stale at; nought for the
-	 *                                   lifetime. One already past is not kept.
+	 * @param int|Closure       $expires Unix time it goes stale at; nought for the
+	 *                                   lifetime. One already past is not kept. Or
+	 *                                   `( mixed $value ): int`, asked only when the
+	 *                                   piece is worked out, for a moment that costs
+	 *                                   something to find.
 	 *
 	 * @return mixed
 	 */
-	public function remember( string $key, callable $build, int $expires = 0 ): mixed {
+	public function remember( string $key, callable $build, int|Closure $expires = 0 ): mixed {
 		$now = time();
 
-		// Written to in this request, what is kept is from before the
-		// write; and a piece whose moment has passed is not kept at all.
-		if ( $this->changed || ( $expires > 0 && $expires <= $now ) ) {
+		// Written to in this request, what is kept is from before the write.
+		if ( $this->changed ) {
 			return $build();
 		}
-
-		$expires = $expires > 0 ? min( $expires, $now + $this->lifetime ) : $now + $this->lifetime;
 
 		$this->load();
 
@@ -175,10 +177,17 @@ final class Kept {
 		$writes = $this->writes;
 		$value  = $build();
 
-		// Kept only if nothing changed while it was worked out.
-		if ( $writes !== $this->writes || $this->changed ) {
+		if ( $expires instanceof Closure ) {
+			$expires = (int) $expires( $value );
+		}
+
+		// Kept only if nothing changed while it was worked out, and not at
+		// all once its moment has passed.
+		if ( $writes !== $this->writes || $this->changed || ( $expires > 0 && $expires <= $now ) ) {
 			return $value;
 		}
+
+		$expires = $expires > 0 ? min( $expires, $now + $this->lifetime ) : $now + $this->lifetime;
 
 		$piece = [
 			'value'   => $value,
