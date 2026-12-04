@@ -93,6 +93,7 @@ final class KeptTest extends TestCase {
 		$this->assertFalse( $kept->remember( 'none', $this->builder( 'none', true ) ) );
 
 		$this->assertSame( 1, $wpdb->num_queries - $before );
+		$this->assertSame( '0', get_option( 'acme_kept_generation' ), 'Written down, so it is loaded with the others.' );
 		$this->assertSame(
 			[
 				'menu'  => 1,

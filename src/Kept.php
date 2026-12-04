@@ -287,6 +287,12 @@ final class Kept {
 			false
 		);
 
+		// The generation written down, autoloaded: until it is, every page
+		// asks for an option that is not there, which is a query.
+		if ( '0' === $this->read_under ) {
+			add_option( $this->name . '_generation', '0', '', true );
+		}
+
 		$this->built = [];
 	}
 
