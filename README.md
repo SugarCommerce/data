@@ -358,6 +358,14 @@ to configure. On a 40-column table:
 | `query()` of 5,000 cached rows | 1.5 s, 200,000 capability checks | 0.06 s, none |
 | 5,000 × `new Query()` then `get_item()` | 11 s | 2.3 s |
 
+Each query also described its eight parsers afresh -- every one building
+its operators and sanitising an empty query -- before it was asked
+anything: about 0.28 ms a query object, half of what a shop page that
+reads a few hundred rows by id cost. The descriptors are only ever read,
+so the first query of a class describes them and every later one is handed
+a copy pointing at itself: about 0.02 ms a query object. The parsers that
+build a run's SQL are still made for each run.
+
 What to know:
 
 * A Schema is the table's declaration. Change it in the Schema class, not
