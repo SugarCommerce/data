@@ -38,6 +38,10 @@ library's Query.
 * Keep the distinct values of a column -- the countries customers are in --
   in an option, current as rows are written, so a filter dropdown reads no
   table
+* Keep what every page draws the same for everybody -- a menu, suggested
+  products -- worked out once and kept until it changes: in the object
+  cache when it is persistent, otherwise every piece in one option, read
+  in one query
 * Keep a row's ids at outside services -- a payment, a customer, a price
   in test and in live -- in one table, an id belonging to one row
 * Build each table's Schema once a request, not once per query, and decide
@@ -290,6 +294,28 @@ the list whose value its column equals, a missing one being nought. `row`
 and `added()`, `changing()`, `remember()`, `changed()` and `deleted()` can be
 called from hooks of your own in place of `listen()`.
 
+## Site-wide pieces, kept
+
+A plugin's pieces that every visitor sees the same -- never one person's --
+worked out once and kept between requests. Without a persistent object
+cache, which is most sites, they are one option that is not autoloaded, so a
+page reads all of them in a single query; with one, each is an entry there.
+
+```php
+$kept = new Kept( 'myshop_storefront', [ 'lifetime' => DAY_IN_SECONDS, 'limit' => 100 ] );
+
+$menu = $kept->remember( 'menu:' . $locale, fn() => myshop_menu() );
+$new  = $kept->remember( 'new', fn() => myshop_newest(), $when_one_stops_being_new );
+
+add_action( 'myshop_product_saved', [ $kept, 'forget' ] );
+```
+
+`forget()` moves a generation (an autoloaded option) as the request ends;
+each piece is stored under the generation it was worked out in, so one
+worked out before a change and saved after it is never read. A piece lives
+until the moment given or the lifetime, whichever is first, and one whose
+moment has passed is not kept.
+
 ## Ids somewhere else
 
 An order is a checkout session and a payment at one payment service, and
@@ -435,6 +461,7 @@ other plugin bundling BerlinDB. Nothing here needs it:
   (due, count, remove) and `Schedule.php` (the daily job).
 * `src/Distinct.php`: a column's distinct values, kept in an option.
 * `src/References.php`: a row's ids at outside services.
+* `src/Kept.php`: site-wide pieces, kept in one row until something changes.
 
 ## Requirements
 
