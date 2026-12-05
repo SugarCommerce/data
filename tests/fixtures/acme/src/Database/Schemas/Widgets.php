@@ -53,6 +53,7 @@ class Widgets extends Schema {
 			'name'       => 'status',
 			'type'       => 'varchar',
 			'length'     => '20',
+			'searchable' => true,
 			'sortable'   => true,
 			'transition' => true,
 			'default'    => 'active',

@@ -13,6 +13,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Data;
 
 use BerlinDB\Database\Kern\Query as Base;
+use SugarCommerce\Data\Traits\Query\Keyed;
 use SugarCommerce\Data\Traits\Query\Lookups;
 use SugarCommerce\Data\Traits\Query\Shared;
 use SugarCommerce\Data\Traits\Query\Sweep;
@@ -49,6 +50,12 @@ defined( 'ABSPATH' ) || exit;
  * **Bounded clean-ups.** sweep() removes rows older than a date, a batch
  * at a time and their meta with them, or with `$dry` only counts them.
  *
+ * **Every argument in the cache key.** BerlinDB keys a cached result on
+ * the vars it registered and drops the rest, so `search_columns` -- read,
+ * never registered -- shared one key with the plain search. Every
+ * argument given is in the key, a var a hook registers does not stick to
+ * the object, and `search_columns` take column names (Keyed).
+ *
  * **Not there is an answer, and many rows are one query.** A row looked
  * up and not found is remembered as not there until the table changes,
  * rather than asked for again; get_items_by_id() reads every row of a
@@ -69,6 +76,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Query extends Base {
 
+	use Keyed;
 	use Lookups;
 	use Shared;
 	use Sweep;
@@ -135,6 +143,9 @@ class Query extends Base {
 	 * id breaks every tie the same way each time, in the direction asked
 	 * for, so page two always starts where page one stopped.
 	 *
+	 * Every argument given is part of the cached result's key, and
+	 * `search_columns` take column names (Keyed).
+	 *
 	 * @param array<string, mixed>|string $query Query arguments.
 	 *
 	 * @return array<int, object>|int
@@ -146,7 +157,7 @@ class Query extends Base {
 
 		$query['orderby'] = $this->with_tie_break( $query['orderby'] ?? '', (string) ( $query['order'] ?? 'DESC' ) );
 
-		return parent::query( $query );
+		return $this->keyed( $query, fn( array $query ) => parent::query( $query ) );
 	}
 
 	/**

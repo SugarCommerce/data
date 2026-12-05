@@ -192,6 +192,30 @@ It drops the rows from the group BerlinDB really caches them in (the query's
 cache group with its prefix), bumps that group's `last_changed` once, and
 does nothing while `wp_suspend_cache_invalidation()` is on.
 
+## Every argument in the cache key
+
+BerlinDB caches a query's ids under a hash of the query vars it registered
+-- each column's shorthands and its own controls -- and leaves anything else
+out. A var something reads without registering it changes the rows and not
+the key, so two queries that differ only there share one cached answer,
+whichever ran first. `query()` registers every argument it is given for
+that run, so all of them are in the key; one that cannot be serialised (a
+closure) turns the result cache off for the run instead. The query
+object's defaults are put back after each run, so a var a hook registers
+with `set_query_var()` does not filter the object's next query.
+
+`search_columns` take column names, bare or as BerlinDB's own
+`{column}_search`:
+
+```php
+$query->query( [ 'search' => 'olivia', 'search_columns' => [ 'email', 'name' ] ] );
+```
+
+A name that is not a searchable column is left out, and a search with none
+left finds nothing -- BerlinDB alone matched `[ 'email' ]` against
+`email_search`, found no column, and dropped the search: every row came
+back.
+
 ## Many rows by id, and rows that are not there
 
 BerlinDB caches a row it found and nothing for one it did not, so a deleted
