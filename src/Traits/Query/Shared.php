@@ -158,7 +158,19 @@ trait Shared {
 		$row = $this->cached_row( $column_name, $column_value );
 
 		if ( null === $row ) {
-			return parent::get_item_by( $column_name, $column_value );
+			// A row looked for and not found is not looked for again until
+			// the table changes (Lookups).
+			if ( $this->is_absent( $column_name, $column_value ) ) {
+				return false;
+			}
+
+			$item = parent::get_item_by( $column_name, $column_value );
+
+			if ( false === $item && $this->can_remember_absent() ) {
+				$this->remember_absent( $column_name, $column_value );
+			}
+
+			return $item;
 		}
 
 		return $this->shape_row( array_intersect_key( (array) $row, $this->allowed_columns( 'select' ) ) );

@@ -13,6 +13,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Data;
 
 use BerlinDB\Database\Kern\Query as Base;
+use SugarCommerce\Data\Traits\Query\Lookups;
 use SugarCommerce\Data\Traits\Query\Shared;
 use SugarCommerce\Data\Traits\Query\Sweep;
 use SugarCommerce\Data\Traits\Query\Writes;
@@ -48,6 +49,11 @@ defined( 'ABSPATH' ) || exit;
  * **Bounded clean-ups.** sweep() removes rows older than a date, a batch
  * at a time and their meta with them, or with `$dry` only counts them.
  *
+ * **Not there is an answer, and many rows are one query.** A row looked
+ * up and not found is remembered as not there until the table changes,
+ * rather than asked for again; get_items_by_id() reads every row of a
+ * list not cached yet in one query (Lookups).
+ *
  * **Built once.** Every query object of a class shares one Schema, built by
  * the first, where BerlinDB builds one -- every Column in it -- for each;
  * and its parsers are described once, each later query handed a copy.
@@ -63,6 +69,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Query extends Base {
 
+	use Lookups;
 	use Shared;
 	use Sweep;
 	use Writes;

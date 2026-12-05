@@ -44,6 +44,8 @@ library's Query.
   in one query
 * Keep a row's ids at outside services -- a payment, a customer, a price
   in test and in live -- in one table, an id belonging to one row
+* Read a list of rows by id in one query, and remember a row that is not
+  there rather than asking for it again
 * Build each table's Schema once a request, not once per query, and decide
   who may read which column once per user, not per column of every row
 
@@ -189,6 +191,30 @@ $query->forget_items( $ids ); // cached copies dropped, lists and lookups by oth
 It drops the rows from the group BerlinDB really caches them in (the query's
 cache group with its prefix), bumps that group's `last_changed` once, and
 does nothing while `wp_suspend_cache_invalidation()` is on.
+
+## Many rows by id, and rows that are not there
+
+BerlinDB caches a row it found and nothing for one it did not, so a deleted
+product asked about for each of a customer's five hundred order lines is
+five hundred queries. A lookup that finds nothing -- `get_item()` or
+`get_item_by()` on any column -- is now remembered for the rest of the
+request, in a non-persistent group (`sugarcommerce_data_absent`) keyed on
+the table's `last_changed`. Every write through BerlinDB moves that stamp,
+an insert included, and so does `forget_items()`; the miss is then never
+consulted again. A read that failed with a database error is not
+remembered, and nothing remembered is trusted while
+`wp_suspend_cache_addition()` or cache invalidation is suspended.
+
+A list of ids is one query:
+
+```php
+$rows = $query->get_items_by_id( $ids ); // by id, in the order asked; missing ids left out
+```
+
+Ids already cached are not read again; the rest are read in one `IN ()`
+query (and their meta, where the table has a meta table), and each id not
+found is remembered as not there, so asking for it later -- alone or in
+another list -- reads nothing.
 
 ## Retention
 
