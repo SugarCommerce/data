@@ -362,7 +362,7 @@ final class References {
 			return;
 		}
 
-		$in = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$in = Sql::in( $ids );
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The only thing interpolated is a run of %d placeholders, one for each id.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read once, and kept in the object cache below.

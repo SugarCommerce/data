@@ -12,6 +12,8 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\Data\Traits\Query;
 
+use SugarCommerce\Data\Sql;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -67,7 +69,7 @@ trait Sweep {
 
 		$table   = $this->get_table_name();
 		$primary = $this->get_primary_column_name();
-		$in      = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
+		$in      = Sql::in( $ids );
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Housekeeping BerlinDB does not offer, by the ids just read. The SQL is built only from placeholders.
 		$removed = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE %i IN ( {$in} )", $table, $primary, ...$ids ) );
@@ -201,7 +203,7 @@ trait Sweep {
 					continue;
 				}
 
-				$clauses[] = '%i ' . $operator . ' ( ' . implode( ', ', array_fill( 0, count( $values ), '%s' ) ) . ' )';
+				$clauses[] = '%i ' . $operator . ' ( ' . Sql::in( $values, '%s' ) . ' )';
 
 				array_push( $args, (string) $name, ...array_map( 'strval', $values ) );
 			}

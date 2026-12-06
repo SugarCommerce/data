@@ -458,6 +458,23 @@ What to know:
   else goes to BerlinDB's own `get_item_by()`, which reads it and caches it
   for next time.
 
+## A list in IN ()
+
+`Sql::in( $values, $type = '%d' )` is the placeholders for a list -- `%d, %d, %d`, one a value -- for between the
+brackets of `IN ( … )`, the values handed to `prepare()` beside them. `%s`, `%f` and `%i` too; anything else throws,
+so nothing but a placeholder reaches the SQL.
+
+```php
+use SugarCommerce\Data\Sql;
+
+$rows = $wpdb->get_results(
+	$wpdb->prepare( 'SELECT * FROM %i WHERE order_id IN ( ' . Sql::in( $ids ) . ' )', $table, ...$ids )
+);
+```
+
+An empty list is `NULL`: `IN ( NULL )` runs and matches no row, where `IN ()` is a MySQL error. `NOT IN ( NULL )`
+matches no row either -- not "nothing ruled out" -- so leave a `NOT IN` with an empty list out of the query.
+
 ## Bundling with Strauss
 
 The plugin bundles this library and BerlinDB with a prefix, and gives its
@@ -512,6 +529,7 @@ other plugin bundling BerlinDB. Nothing here needs it:
 * `src/Distinct.php`: a column's distinct values, kept in an option.
 * `src/References.php`: a row's ids at outside services.
 * `src/Kept.php`: site-wide pieces, kept in one row until something changes.
+* `src/Sql.php`: the placeholders for a list in `IN ()`.
 
 ## Requirements
 
