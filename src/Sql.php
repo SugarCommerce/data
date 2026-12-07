@@ -17,8 +17,6 @@ use InvalidArgumentException;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Class Sql
- *
  * `$wpdb->prepare()` takes one placeholder a value, so a list for `IN ()`
  * is a run of them as long as the list -- built with `array_fill()` and
  * `implode()` in every query that has one, and each of those had to
