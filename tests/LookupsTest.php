@@ -240,13 +240,26 @@ final class LookupsTest extends TestCase {
 		$this->assertSame(
 			0,
 			self::counted(
-				static function () use ( $ids ): void {
+				static function () use ( $ids, $currency ): void {
 					( new Widget() )->get_item( $ids['a'] );
 					( new Widget() )->get_items_by_id( [ $ids['a'], $ids['b'] ] );
+					self::assertCount( 2, ( new Widget() )->get_items_where_in( 'currency', [ $currency, 'NONE' ], [ 'status' => 'active' ] ) );
 				}
 			),
-			'Read from the cache afterwards.'
+			'Read from the cache afterwards, the same question too.'
 		);
+
+		// A row written since is found: the table's stamp moved.
+		$d = (int) ( new Widget() )->add_item(
+			[
+				'name'     => 'd',
+				'status'   => 'active',
+				'price'    => 100,
+				'currency' => $currency,
+			]
+		);
+
+		$this->assertSame( [ $ids['a'], $ids['b'], $d ], array_keys( ( new Widget() )->get_items_where_in( 'currency', [ $currency, 'NONE' ], [ 'status' => 'active' ] ) ) );
 	}
 
 	/**

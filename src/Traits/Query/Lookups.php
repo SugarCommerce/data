@@ -40,7 +40,10 @@ defined( 'ABSPATH' ) || exit;
  * again by a page that reads each kind of row once. get_items_where_in()
  * reads the rows whose column is one of some values (a page of products'
  * prices by `product_id`) in one `IN ()` query, into the same cache
- * get_item() reads -- with their meta, where the table has some.
+ * get_item() reads -- with their meta, where the table has some. Which
+ * rows it found is remembered for the request under the table's change
+ * stamp, so the same question asked again -- by the block that draws
+ * what a page read ahead -- reads nothing.
  *
  * @since 1.0.0
  */
@@ -149,6 +152,15 @@ trait Lookups {
 			return [];
 		}
 
+		// Asked already, the table unchanged since: the rows by id, from
+		// the cache.
+		$key   = $this->absent_key( $column, (string) wp_json_encode( [ $values, $where ] ) );
+		$known = null === $key ? false : wp_cache_get( 'in:' . $key, self::$absent_group );
+
+		if ( is_array( $known ) && ! wp_suspend_cache_addition() && empty( $GLOBALS['_wp_suspend_cache_invalidation'] ) ) {
+			return $this->get_items_by_id( $known );
+		}
+
 		$clauses = [ "{$column} IN {$in}" ];
 
 		foreach ( $where as $name => $value ) {
@@ -161,12 +173,7 @@ trait Lookups {
 			$clauses[] = "{$name} IN {$equals}";
 		}
 
-		$rows = $this->get_items_raw( implode( ' AND ', $clauses ) );
-
-		if ( [] === $rows ) {
-			return [];
-		}
-
+		$rows    = $this->get_items_raw( implode( ' AND ', $clauses ) );
 		$primary = $this->get_primary_column_name();
 		$ids     = [];
 
@@ -177,6 +184,19 @@ trait Lookups {
 		}
 
 		sort( $ids );
+
+		if ( null !== $key && $this->can_remember_absent() ) {
+			if ( ! self::$absent_ready ) {
+				wp_cache_add_non_persistent_groups( [ self::$absent_group ] );
+				self::$absent_ready = true;
+			}
+
+			wp_cache_set( 'in:' . $key, $ids, self::$absent_group );
+		}
+
+		if ( [] === $ids ) {
+			return [];
+		}
 
 		// Kept where BerlinDB's own read keeps a row (its id, in the
 		// query's group, as Shared::cached_row() finds it), when the table
