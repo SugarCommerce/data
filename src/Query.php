@@ -15,6 +15,7 @@ namespace SugarCommerce\Data;
 use BerlinDB\Database\Kern\Query as Base;
 use SugarCommerce\Data\Traits\Query\Keyed;
 use SugarCommerce\Data\Traits\Query\Lookups;
+use SugarCommerce\Data\Traits\Query\Made;
 use SugarCommerce\Data\Traits\Query\Shared;
 use SugarCommerce\Data\Traits\Query\Sweep;
 use SugarCommerce\Data\Traits\Query\Writes;
@@ -64,6 +65,10 @@ defined( 'ABSPATH' ) || exit;
  * **Built once.** Every query object of a class shares one Schema, built by
  * the first, where BerlinDB builds one -- every Column in it -- for each;
  * and its parsers are described once, each later query handed a copy.
+ * What a query works out of its class as it is made -- its table's names,
+ * its parsers and every query var's default -- is worked out by the first
+ * and handed to the rest, so a query object made to get one row by id
+ * costs little more than the row.
  * Column lookups are remembered for the Schema, and a cached row is cut
  * down to the columns the current user may read in one step, worked out
  * once for that user rather than asked of every column of every row.
@@ -78,6 +83,7 @@ class Query extends Base {
 
 	use Keyed;
 	use Lookups;
+	use Made;
 	use Shared;
 	use Sweep;
 	use Writes;
@@ -93,7 +99,8 @@ class Query extends Base {
 	protected $insert_defaults = [];
 
 	/**
-	 * Set up the query, on its class's one Schema.
+	 * Set up the query, on its class's one Schema, as the last of its class
+	 * was set up (Made).
 	 *
 	 * @return void
 	 * @since 1.0.0
@@ -102,7 +109,15 @@ class Query extends Base {
 	protected function init(): void {
 		$this->share_schema();
 
+		if ( $this->set_up_as_made() ) {
+			return;
+		}
+
+		$key = $this->made_key();
+
 		parent::init();
+
+		$this->keep_as_made( $key );
 	}
 
 	/**
