@@ -263,6 +263,35 @@ final class LookupsTest extends TestCase {
 	}
 
 	/**
+	 * Rows read without their meta are one query.
+	 *
+	 * @return void
+	 */
+	public function test_rows_by_a_column_without_their_meta_are_one_query(): void {
+		$currency = 'M' . strtoupper( wp_generate_password( 2, false, false ) );
+		$id       = (int) ( new Widget() )->add_item(
+			[
+				'name'     => 'm',
+				'status'   => 'active',
+				'price'    => 100,
+				'currency' => $currency,
+			]
+		);
+
+		wp_cache_flush();
+
+		$rows  = [];
+		$count = self::counted(
+			static function () use ( &$rows, $currency ): void {
+				$rows = ( new Widget() )->get_items_where_in( 'currency', [ $currency ], [], false );
+			}
+		);
+
+		$this->assertSame( [ $id ], array_keys( $rows ) );
+		$this->assertSame( 1, $count );
+	}
+
+	/**
 	 * A column the table does not have, or no values, finds nothing and
 	 * asks nothing.
 	 *

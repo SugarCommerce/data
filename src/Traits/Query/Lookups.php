@@ -134,17 +134,19 @@ trait Lookups {
 	 * them as it shows them -- and kept by id, as get_item() keeps a row,
 	 * with its meta where the table has some. Each is the row get_item()
 	 * would return. `$where` narrows them by more columns, each equal to a
-	 * value. A column the table does not have finds nothing.
+	 * value. A column the table does not have finds nothing. `$meta` false
+	 * leaves their meta unread, for a caller that never asks it.
 	 *
 	 * @param string                    $column The column.
 	 * @param array<int, int|string>    $values Its values.
 	 * @param array<string, int|string> $where  More columns, each equal to
 	 *                                          a value.
+	 * @param bool                      $meta   Whether to read their meta.
 	 *
 	 * @return array<int|string, object> By id, in the order of the ids.
 	 * @since 1.0.0
 	 */
-	public function get_items_where_in( string $column, array $values, array $where = [] ): array {
+	public function get_items_where_in( string $column, array $values, array $where = [], bool $meta = true ): array {
 		$values = array_values( array_unique( array_filter( $values, static fn( $value ): bool => ( is_int( $value ) && $value > 0 ) || ( is_string( $value ) && '' !== $value ) ) ) );
 		$in     = [] === $values ? '' : $this->get_in_sql( $column, $values );
 
@@ -210,7 +212,9 @@ trait Lookups {
 			}
 		}
 
-		$this->prime_items( $ids );
+		if ( $meta ) {
+			$this->prime_items( $ids );
+		}
 
 		$items = [];
 
