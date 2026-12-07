@@ -233,10 +233,15 @@ final class Installer {
 	/**
 	 * Whether the plugin's tables are there to be queried.
 	 *
-	 * One SHOW TABLES, against the probe table. The alternative is that
-	 * anything running before install -- a panel registering itself on the
-	 * very first admin page load -- queries a table that does not exist and
-	 * prints a database error above the screen.
+	 * The probe table's stored version answers first: BerlinDB writes it
+	 * when it creates the table and deletes it when it drops it, and the
+	 * option is autoloaded, so on every request after install this asks
+	 * the database nothing. A table dropped by hand with its version left
+	 * behind is maybe_repair()'s to notice, on the admin. Without a
+	 * version, one SHOW TABLES against the probe table. The alternative is
+	 * that anything running before install -- a panel registering itself
+	 * on the very first admin page load -- queries a table that does not
+	 * exist and prints a database error above the screen.
 	 *
 	 * Only a yes is remembered. Tables come into existence during a request:
 	 * on activation, on an upgrade, and in a test suite that builds them
@@ -262,6 +267,14 @@ final class Installer {
 
 		if ( isset( $this->installed[ $table ] ) ) {
 			return true;
+		}
+
+		foreach ( $this->tables() as $built ) {
+			if ( $table === (string) $built->table_name && method_exists( $built, 'is_installed' ) && $built->is_installed() ) {
+				$this->installed[ $table ] = true;
+
+				return true;
+			}
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Whether a table exists, asked of the database itself.

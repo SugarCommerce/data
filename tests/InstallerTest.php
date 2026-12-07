@@ -263,7 +263,25 @@ final class InstallerTest extends TestCase {
 
 		$installer->reset();
 
-		$this->assertTrue( $installer->tables_installed() );
+		// The options every request loads anyway.
+		wp_load_alloptions();
+
+		$this->assertSame( [], self::queries( fn() => $this->assertTrue( $installer->tables_installed() ) ), 'The stored version says so: nothing is asked.' );
+
+		// With no version stored, the database is asked.
+		$key     = 'wpdb_acme_widgets_version';
+		$version = get_option( $key );
+
+		$this->assertNotFalse( $version, 'BerlinDB stored the version under the key looked for.' );
+
+		delete_option( $key );
+		$installer->reset();
+
+		$asked = self::queries( fn() => $this->assertTrue( $installer->tables_installed() ) );
+
+		update_option( $key, $version );
+
+		$this->assertCount( 1, array_filter( $asked, static fn( string $q ): bool => str_contains( $q, 'SHOW TABLES' ) ), 'No version: SHOW TABLES.' );
 		$this->assertSame( [], self::queries( static fn() => $installer->tables_installed() ), 'A yes is remembered.' );
 
 		$absent = new Components( 'acme', [ 'probe' => 'nothing_here' ] );
