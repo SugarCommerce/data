@@ -242,8 +242,8 @@ trait Shared {
 	 * each run. So the first query of a class (and table) describes them,
 	 * and every later one is handed a copy of each, pointing at itself.
 	 *
-	 * Anything else -- a row's class, a Schema, a related query -- is made
-	 * as BerlinDB makes it.
+	 * A row is made by Hydrate, when its class allows; anything else -- a
+	 * Schema, a related query -- is made as BerlinDB makes it.
 	 *
 	 * @param string $class    The class.
 	 * @param string $log_code What to log a failure under; '' to let it throw.
@@ -261,7 +261,11 @@ trait Shared {
 			&& is_a( $class, Parser::class, true );
 
 		if ( ! $descriptor ) {
-			return parent::instantiate_class( $class, $log_code, ...$args );
+			// A row read from the table: made the short way, when its
+			// class leaves BerlinDB's construction as it is (Hydrate).
+			$row = '' === $log_code && 1 === count( $args ) ? self::made_row( $class, $args[0] ) : null;
+
+			return $row ?? parent::instantiate_class( $class, $log_code, ...$args );
 		}
 
 		$key = static::class . '|' . $this->get_table_name() . '|' . $this->get_table_alias() . '|' . $class;

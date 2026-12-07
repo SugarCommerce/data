@@ -62,14 +62,14 @@ class Counter extends Row {
 	public $date_modified;
 
 	/**
-	 * Constructor.
+	 * Finish a row made from what the database returned: its id an
+	 * integer.
 	 *
-	 * @param mixed $item Row from the database.
-	 *
+	 * @return void
 	 * @since 1.0.0
 	 */
-	public function __construct( $item ) {
-		parent::__construct( $item );
+	protected function init(): void {
+		parent::init();
 
 		$this->id = (int) $this->id;
 	}

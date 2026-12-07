@@ -13,6 +13,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Data;
 
 use BerlinDB\Database\Kern\Query as Base;
+use SugarCommerce\Data\Traits\Query\Hydrate;
 use SugarCommerce\Data\Traits\Query\Keyed;
 use SugarCommerce\Data\Traits\Query\Lookups;
 use SugarCommerce\Data\Traits\Query\Made;
@@ -73,6 +74,11 @@ defined( 'ABSPATH' ) || exit;
  * down to the columns the current user may read in one step, worked out
  * once for that user rather than asked of every column of every row.
  *
+ * **Rows made the short way.** A row is made from its columns and its own
+ * init(), not configured as BerlinDB configures a query, when its class
+ * leaves that construction as it is (Hydrate): a third of the memory and
+ * a fraction of the time.
+ *
  * Generated query classes extend this. A plugin whose add-ons register their
  * own tables should extend it once in its own namespace and point the
  * generator at that class, so every add-on builds on the plugin's copy.
@@ -81,6 +87,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Query extends Base {
 
+	use Hydrate;
 	use Keyed;
 	use Lookups;
 	use Made;
