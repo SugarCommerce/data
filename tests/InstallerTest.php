@@ -10,7 +10,11 @@ declare( strict_types=1 );
 namespace SugarCommerce\Data\Tests;
 
 use Acme\Database\Components\Core;
+use Acme\Database\Tables\Counters;
 use Acme\Database\Tables\Events;
+use Acme\Database\Tables\WidgetMeta;
+use Acme\Database\Tables\Widgets;
+use SugarCommerce\Data\Component;
 use SugarCommerce\Data\Components;
 
 /**
@@ -308,5 +312,39 @@ final class InstallerTest extends TestCase {
 		$first->register( 'counter', [ 'table' => get_class( acme_get_component( 'counter' )->table ) ] );
 
 		$this->assertTrue( $first->installer->tables_installed(), 'Without a probe, the first component\'s table.' );
+	}
+
+	/**
+	 * Asking whether the tables are there builds the probe's table and no
+	 * other: not its meta table, not another component's.
+	 *
+	 * @return void
+	 */
+	public function test_tables_installed_builds_only_the_probe(): void {
+		$built      = static fn( Component $component ): array => ( new \ReflectionProperty( Component::class, 'built' ) )->getValue( $component );
+		$components = new Components( 'acme', [ 'probe' => 'widgets' ] );
+
+		add_filter( 'acme_build_tables_now', '__return_false' );
+
+		try {
+			$counter = $components->register( 'counter', [ 'table' => Counters::class ] );
+			$event   = $components->register( 'event', [ 'table' => Events::class ] );
+			$widget  = $components->register(
+				'widget',
+				[
+					'table' => Widgets::class,
+					'meta'  => WidgetMeta::class,
+				]
+			);
+		} finally {
+			remove_filter( 'acme_build_tables_now', '__return_false' );
+		}
+
+		$this->assertTrue( $components->installer->tables_installed() );
+		$this->assertSame( [], $built( $counter ), 'Another component\'s table was built.' );
+		$this->assertSame( [], $built( $event ), 'Another component\'s table was built.' );
+		$this->assertSame( [ 'table' ], array_keys( $built( $widget ) ), 'Only the probe\'s table.' );
+		$this->assertSame( $widget->table, $widget->table_named( $GLOBALS['wpdb']->prefix . 'acme_widgets' ) );
+		$this->assertNull( $counter->table_named( $GLOBALS['wpdb']->prefix . 'acme_widgets' ) );
 	}
 }

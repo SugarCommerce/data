@@ -55,6 +55,15 @@ final class Component {
 	private readonly array $tables;
 
 	/**
+	 * Each table's name, unprefixed, and whether it is the network's, by
+	 * `table` and `meta`: read from the class without building it.
+	 *
+	 * @var array<string, array{0: string, 1: bool}>
+	 * @since 1.0.0
+	 */
+	private readonly array $names;
+
+	/**
 	 * The tables built so far, by `table` and `meta`.
 	 *
 	 * @var array<string, object|null>
@@ -88,6 +97,7 @@ final class Component {
 		$this->name = $name;
 
 		$tables = [];
+		$names  = [];
 
 		foreach ( [ 'table', 'meta' ] as $key ) {
 			$class = $args[ $key ] ?? null;
@@ -95,11 +105,16 @@ final class Component {
 			if ( is_string( $class ) && '' !== $class && class_exists( $class ) ) {
 				$tables[ $key ] = $class;
 
-				self::name_table( $class );
+				$named = self::name_table( $class );
+
+				if ( null !== $named ) {
+					$names[ $key ] = $named;
+				}
 			}
 		}
 
 		$this->tables = $tables;
+		$this->names  = $names;
 
 		if ( (bool) ( $args['eager'] ?? self::eager() ) ) {
 			$this->table();
@@ -210,6 +225,27 @@ final class Component {
 	 */
 	public function __isset( string $name ): bool {
 		return null !== $this->__get( $name );
+	}
+
+	/**
+	 * The table of this component with a full name, built if it is one of
+	 * its own; none of its others is built to find it.
+	 *
+	 * @param string $table The table's full name, as $wpdb has it.
+	 *
+	 * @return object|null Null when it is not one of this component's.
+	 * @since 1.0.0
+	 */
+	public function table_named( string $table ): ?object {
+		global $wpdb;
+
+		foreach ( $this->names as $key => [ $named, $global ] ) {
+			if ( $table === $wpdb->get_blog_prefix( $global ? 0 : null ) . $named ) {
+				return $this->build( $key );
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -326,17 +362,19 @@ final class Component {
 	 *
 	 * @param string $class The table class.
 	 *
-	 * @return void
+	 * @return array{0: string, 1: bool}|null Its name, unprefixed, and
+	 *                                        whether it is the network's;
+	 *                                        null for one with no name.
 	 * @since 1.0.0
 	 */
-	private static function name_table( string $class ): void {
+	private static function name_table( string $class ): ?array {
 		global $wpdb;
 
 		$defaults = ( new \ReflectionClass( $class ) )->getDefaultProperties();
 		$named    = self::named( $defaults );
 
 		if ( '' === $named ) {
-			return;
+			return null;
 		}
 
 		$global = ! empty( $defaults['global'] );
@@ -351,5 +389,7 @@ final class Component {
 		if ( ! in_array( $named, $wpdb->{$group}, true ) ) {
 			$wpdb->{$group}[] = $named;
 		}
+
+		return [ $named, $global ];
 	}
 }

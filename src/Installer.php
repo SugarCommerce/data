@@ -270,12 +270,23 @@ final class Installer {
 			return true;
 		}
 
-		foreach ( $this->tables() as $built ) {
+		// Only the probe's table is built to ask it: building every table
+		// of every component -- each Column of each Schema -- to find one
+		// was the most a shop's page spent on anything but drawing it.
+		foreach ( $this->components->all() as $component ) {
+			$built = $component->table_named( $table );
+
+			if ( null === $built ) {
+				continue;
+			}
+
 			if ( $table === (string) $built->table_name && method_exists( $built, 'is_installed' ) && $built->is_installed() ) {
 				$this->installed[ $table ] = true;
 
 				return true;
 			}
+
+			break;
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Whether a table exists, asked of the database itself.
