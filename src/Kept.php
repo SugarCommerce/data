@@ -133,6 +133,8 @@ final class Kept {
 	 *                                       holds the generation.
 	 * @param array<string, mixed> $settings `lifetime` (seconds, a day) and `limit`
 	 *                                       (pieces, a hundred).
+	 *
+	 * @since 1.0.0
 	 */
 	public function __construct( private readonly string $name, array $settings = [] ) {
 		$this->lifetime = max( 1, (int) ( $settings['lifetime'] ?? self::LIFETIME ) );
@@ -152,6 +154,7 @@ final class Kept {
 	 *                                   something to find.
 	 *
 	 * @return mixed
+	 * @since 1.0.0
 	 */
 	public function remember( string $key, callable $build, int|Closure $expires = 0 ): mixed {
 		$now = time();
@@ -216,6 +219,7 @@ final class Kept {
 	 * the request ends.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	public function forget(): void {
 		++$this->writes;
@@ -233,6 +237,7 @@ final class Kept {
 	 * requests in one process calls it to end one, then reset().
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	public function save(): void {
 		$this->hooked = false;
@@ -301,6 +306,7 @@ final class Kept {
 	 * For tests: save() first, or a change is forgotten unsaid.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	public function reset(): void {
 		$this->pieces     = null;
@@ -313,6 +319,7 @@ final class Kept {
 	 * The generation as this request knows it.
 	 *
 	 * @return string
+	 * @since 1.0.0
 	 */
 	public function generation(): string {
 		return (string) get_option( $this->name . '_generation', '0' );
@@ -322,6 +329,7 @@ final class Kept {
 	 * Read the row once a request: every piece in one query.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	private function load(): void {
 		if ( null !== $this->pieces ) {
@@ -347,6 +355,7 @@ final class Kept {
 	 * autoloaded options: another request may have moved it.
 	 *
 	 * @return string
+	 * @since 1.0.0
 	 */
 	private function stored_generation(): string {
 		global $wpdb;
@@ -361,6 +370,7 @@ final class Kept {
 	 * Write as the request ends, once.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	private function hook(): void {
 		if ( $this->hooked ) {

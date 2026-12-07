@@ -76,7 +76,8 @@ final class Components {
 	public readonly Installer $installer;
 
 	/**
-	 * Constructor.
+	 * Start a plugin's set of components, with the names its hooks and
+	 * functions use.
 	 *
 	 * @param string               $prefix The plugin's prefix, e.g. `myplugin`.
 	 * @param array<string, mixed> $args   {

@@ -350,6 +350,7 @@ final class Distinct {
 	 * @param string                      $name The column.
 	 *
 	 * @return mixed Null when it has none.
+	 * @since 1.0.0
 	 */
 	private static function field( object|array $row, string $name ): mixed {
 		return is_object( $row ) ? ( $row->{$name} ?? null ) : ( $row[ $name ] ?? null );
@@ -361,6 +362,7 @@ final class Distinct {
 	 * @param object|array<string, mixed> $row The row, or what it was written with.
 	 *
 	 * @return string|null Null when no list has its split value.
+	 * @since 1.0.0
 	 */
 	private function list_key( object|array $row ): ?string {
 		if ( empty( $this->config['split'] ) ) {
@@ -393,6 +395,7 @@ final class Distinct {
 	 * @param string      $value The value.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	private function append( ?string $key, string $value ): void {
 		$kept = null === $key || '' === $key ? null : $this->kept( $key );
@@ -416,6 +419,7 @@ final class Distinct {
 	 * @param string $key The list's option.
 	 *
 	 * @return array<int, string>|null
+	 * @since 1.0.0
 	 */
 	private function kept( string $key ): ?array {
 		$kept = get_option( $key );
@@ -435,6 +439,7 @@ final class Distinct {
 	 * @param int                $built  When the table was last read for it.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	private function keep( string $key, array $values, int $built ): void {
 		update_option(
@@ -453,6 +458,7 @@ final class Distinct {
 	 * @param string $list A key of `lists`; empty for a table not split.
 	 *
 	 * @return string|null Null for a list there is not.
+	 * @since 1.0.0
 	 */
 	private function key( string $list ): ?string {
 		if ( empty( $this->config['split'] ) ) {
@@ -466,6 +472,7 @@ final class Distinct {
 	 * Every list's option.
 	 *
 	 * @return array<int, string>
+	 * @since 1.0.0
 	 */
 	private function keys(): array {
 		if ( empty( $this->config['split'] ) ) {

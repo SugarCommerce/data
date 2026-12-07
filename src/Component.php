@@ -71,7 +71,10 @@ final class Component {
 	private readonly array $classes;
 
 	/**
-	 * Constructor.
+	 * Keep a component's classes, and build its tables now or check them
+	 * in wp-admin.
+	 *
+	 * A REST controller it names is made here, so its routes register.
 	 *
 	 * @param string               $name Component name.
 	 * @param array<string, mixed> $args Class names: schema, table, query,

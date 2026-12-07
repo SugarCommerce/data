@@ -42,7 +42,8 @@ final class Installer {
 	private array $installed = [];
 
 	/**
-	 * Constructor.
+	 * Look after a plugin's components' tables; one table's presence says
+	 * whether the plugin is installed.
 	 *
 	 * @param Components  $components The plugin's components.
 	 * @param string|null $probe      The table, unprefixed, whose presence
