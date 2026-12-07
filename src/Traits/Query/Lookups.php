@@ -34,6 +34,14 @@ defined( 'ABSPATH' ) || exit;
  * remembers each id that was not found, so a page of lines can ask for
  * their products by id afterwards and never reach the database.
  *
+ * **Rows by a column, in one query.** A BerlinDB query asks for the ids
+ * first and the rows second, so that it can keep its answer as a list of
+ * ids -- two queries every time, and the list kept is never asked for
+ * again by a page that reads each kind of row once. get_items_where_in()
+ * reads the rows whose column is one of some values (a page of products'
+ * prices by `product_id`) in one `IN ()` query, into the same cache
+ * get_item() reads -- with their meta, where the table has some.
+ *
  * @since 1.0.0
  */
 trait Lookups {
@@ -114,6 +122,87 @@ trait Lookups {
 		}
 
 		return $rows;
+	}
+
+	/**
+	 * Rows whose column is one of some values, read in one query.
+	 *
+	 * Every matching row is read -- no number, no order: the caller sorts
+	 * them as it shows them -- and kept by id, as get_item() keeps a row,
+	 * with its meta where the table has some. Each is the row get_item()
+	 * would return. `$where` narrows them by more columns, each equal to a
+	 * value. A column the table does not have finds nothing.
+	 *
+	 * @param string                    $column The column.
+	 * @param array<int, int|string>    $values Its values.
+	 * @param array<string, int|string> $where  More columns, each equal to
+	 *                                          a value.
+	 *
+	 * @return array<int|string, object> By id, in the order of the ids.
+	 * @since 1.0.0
+	 */
+	public function get_items_where_in( string $column, array $values, array $where = [] ): array {
+		$values = array_values( array_unique( array_filter( $values, static fn( $value ): bool => ( is_int( $value ) && $value > 0 ) || ( is_string( $value ) && '' !== $value ) ) ) );
+		$in     = [] === $values ? '' : $this->get_in_sql( $column, $values );
+
+		if ( '' === $in ) {
+			return [];
+		}
+
+		$clauses = [ "{$column} IN {$in}" ];
+
+		foreach ( $where as $name => $value ) {
+			$equals = is_scalar( $value ) ? $this->get_in_sql( (string) $name, [ $value ] ) : '';
+
+			if ( '' === $equals ) {
+				return [];
+			}
+
+			$clauses[] = "{$name} IN {$equals}";
+		}
+
+		$rows = $this->get_items_raw( implode( ' AND ', $clauses ) );
+
+		if ( [] === $rows ) {
+			return [];
+		}
+
+		$primary = $this->get_primary_column_name();
+		$ids     = [];
+
+		foreach ( $rows as $row ) {
+			if ( isset( $row->{$primary} ) ) {
+				$ids[] = is_numeric( $row->{$primary} ) ? (int) $row->{$primary} : (string) $row->{$primary};
+			}
+		}
+
+		sort( $ids );
+
+		// Kept where BerlinDB's own read keeps a row (its id, in the
+		// query's group, as Shared::cached_row() finds it), when the table
+		// caches rows by id; then the meta read with them -- the rows are
+		// cached, so priming reads only the meta.
+		if ( in_array( $primary, $this->get_column_names( [ 'cache_key' => true ] ), true ) ) {
+			foreach ( $rows as $row ) {
+				if ( isset( $row->{$primary} ) ) {
+					wp_cache_add( $row->{$primary}, $row, $this->cache_group );
+				}
+			}
+		}
+
+		$this->prime_items( $ids );
+
+		$items = [];
+
+		foreach ( $ids as $id ) {
+			$item = $this->get_item( $id );
+
+			if ( is_object( $item ) ) {
+				$items[ $id ] = $item;
+			}
+		}
+
+		return $items;
 	}
 
 	/**

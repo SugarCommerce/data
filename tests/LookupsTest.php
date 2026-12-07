@@ -204,6 +204,64 @@ final class LookupsTest extends TestCase {
 	}
 
 	/**
+	 * Rows by a column are one query -- not ids, then rows -- and their
+	 * meta one more; afterwards each is read from the cache by id.
+	 *
+	 * @return void
+	 */
+	public function test_rows_by_a_column_are_one_query(): void {
+		$currency = 'Q' . strtoupper( wp_generate_password( 2, false, false ) );
+		$ids      = [];
+
+		foreach ( [ 'a', 'b', 'c' ] as $name ) {
+			$ids[ $name ] = (int) ( new Widget() )->add_item(
+				[
+					'name'     => $name,
+					'status'   => 'c' === $name ? 'inactive' : 'active',
+					'price'    => 100,
+					'currency' => $currency,
+				]
+			);
+		}
+
+		wp_cache_flush();
+
+		$rows  = [];
+		$count = self::counted(
+			static function () use ( &$rows, $currency ): void {
+				$rows = ( new Widget() )->get_items_where_in( 'currency', [ $currency, 'NONE' ], [ 'status' => 'active' ] );
+			}
+		);
+
+		$this->assertSame( [ $ids['a'], $ids['b'] ], array_keys( $rows ) );
+		$this->assertSame( 'b', $rows[ $ids['b'] ]->name );
+		$this->assertLessThanOrEqual( 2, $count, 'The rows, and at most their meta.' );
+
+		$this->assertSame(
+			0,
+			self::counted(
+				static function () use ( $ids ): void {
+					( new Widget() )->get_item( $ids['a'] );
+					( new Widget() )->get_items_by_id( [ $ids['a'], $ids['b'] ] );
+				}
+			),
+			'Read from the cache afterwards.'
+		);
+	}
+
+	/**
+	 * A column the table does not have, or no values, finds nothing and
+	 * asks nothing.
+	 *
+	 * @return void
+	 */
+	public function test_rows_by_no_column_are_nothing(): void {
+		$this->assertSame( 0, self::counted( static fn() => ( new Widget() )->get_items_where_in( 'colour', [ 'red' ] ) ) );
+		$this->assertSame( 0, self::counted( static fn() => ( new Widget() )->get_items_where_in( 'currency', [ '', 0 ] ) ) );
+		$this->assertSame( 0, self::counted( static fn() => ( new Widget() )->get_items_where_in( 'currency', [ 'USD' ], [ 'colour' => 'red' ] ) ) );
+	}
+
+	/**
 	 * Nothing asked for is nothing read.
 	 *
 	 * @return void
