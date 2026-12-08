@@ -537,7 +537,7 @@ other plugin bundling BerlinDB. Nothing here needs it:
 ## Requirements
 
 * PHP 8.3 or later
-* WordPress 7.1 or later
+* WordPress 7.2 or later
 * BerlinDB 3.1 (`berlindb/core` dev-master)
 
 ## License
