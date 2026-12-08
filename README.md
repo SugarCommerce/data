@@ -154,10 +154,13 @@ Generated query classes extend `SugarCommerce\Data\Query`, BerlinDB's Query
 with:
 
 ```php
-// A new row that leaves `currency` empty gets myshop_get_currency() -- from
-// "default_function" in the schema. Updates never touch it.
+// In a generated query class: a new row that leaves `currency` empty gets
+// myshop_get_currency() -- from "default_function" in the schema. Updates
+// never touch it.
 protected $insert_defaults = [ 'currency' => 'myshop_get_currency' ];
+```
 
+```php
 $query->adjust( $id, 'use_count', 1 );     // UPDATE ... GREATEST( col + 1, 0 )
 $query->claim( [ 'event_ref' => $ref ] );  // the id, or null when another request got there first
 $query->retake( $id, [ 'failed' => 0, 'pending' => 300 ], [ 'status' => 'pending' ] ); // one retry only
