@@ -82,6 +82,22 @@ trait Lookups {
 	}
 
 	/**
+	 * A query's filters alone: its arguments without what pages, orders or
+	 * shapes the rows (`count`, `fields`, `number`, `offset`, `orderby`,
+	 * `order`) -- for a count or a sum over everything that matches.
+	 *
+	 *     Query::filters( [ 'status' => 'paid', 'number' => 20, 'orderby' => 'id' ] ); // [ 'status' => 'paid' ]
+	 *
+	 * @param array<string, mixed> $args The query's arguments.
+	 *
+	 * @return array<string, mixed>
+	 * @since 1.0.0
+	 */
+	public static function filters( array $args ): array {
+		return array_diff_key( $args, array_flip( array( 'count', 'fields', 'number', 'offset', 'orderby', 'order' ) ) );
+	}
+
+	/**
 	 * Rows by their ids, the ones not cached read in one query.
 	 *
 	 * Each is the row get_item() would return -- cut to the columns the

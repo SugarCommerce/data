@@ -321,4 +321,24 @@ final class LookupsTest extends TestCase {
 		$this->assertSame( [ 3, 7 ], Widget::id_list( [ '3', 0, 3, -1, 'x', 7, '7' ] ) );
 		$this->assertSame( [], Widget::id_list( [] ) );
 	}
+
+	/**
+	 * A query's filters keep what matches rows and drop what pages, orders
+	 * or shapes them.
+	 *
+	 * @return void
+	 */
+	public function test_filters_drop_paging_order_and_shape(): void {
+		$args = [
+			'status'  => 'paid',
+			'count'   => true,
+			'fields'  => 'ids',
+			'number'  => 20,
+			'offset'  => 40,
+			'orderby' => 'id',
+			'order'   => 'DESC',
+		];
+
+		$this->assertSame( [ 'status' => 'paid' ], Widget::filters( $args ) );
+	}
 }
