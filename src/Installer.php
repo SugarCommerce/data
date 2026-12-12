@@ -210,6 +210,43 @@ final class Installer {
 	}
 
 	/**
+	 * Remove every table for good, when the plugin is deleted.
+	 *
+	 * BerlinDB's own uninstall() drops a table and its version, then leaves
+	 * an `_uninstalled` option behind so it is not made again on the next
+	 * request. A plugin being deleted has no next request: that option would
+	 * only be left over, so it goes too. Run from uninstall.php, once a site
+	 * on a network.
+	 *
+	 * @return array<int, string> The tables dropped.
+	 * @since 1.0.0
+	 */
+	public function uninstall(): array {
+		$dropped = [];
+
+		foreach ( $this->tables() as $table ) {
+			$table->uninstall();
+
+			// Global tables keep theirs on the main network, as BerlinDB does.
+			$tombstone = $table->db_version_key . '_uninstalled';
+
+			if ( $table->global ) {
+				delete_network_option( get_main_network_id(), $tombstone );
+			} else {
+				delete_option( $tombstone );
+			}
+
+			if ( ! $table->exists() ) {
+				$dropped[] = $table->table_name;
+			}
+		}
+
+		$this->reset();
+
+		return $dropped;
+	}
+
+	/**
 	 * The registered tables that are not there.
 	 *
 	 * A table can go missing without the version option going with it.

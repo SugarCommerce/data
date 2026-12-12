@@ -33,6 +33,35 @@ final class InstallerTest extends TestCase {
 	}
 
 	/**
+	 * Uninstalling drops every table and leaves no option of BerlinDB's.
+	 *
+	 * @return void
+	 */
+	public function test_uninstall_drops_every_table_and_leaves_nothing(): void {
+		global $wpdb;
+
+		$installer = acme_components()->installer;
+
+		$this->with_real_ddl(
+			function () use ( $wpdb, $installer ): void {
+				$names = $installer->uninstall();
+
+				$this->assertNotSame( [], $names );
+				$this->assertSame( $names, $installer->missing(), 'A table it says it dropped is still there.' );
+				$this->assertFalse( $installer->tables_installed() );
+
+				// Before anything is installed again, which would clear them anyway.
+				$left = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", '%' . $wpdb->esc_like( 'acme' ) . '%' ) );
+				$this->assertSame( [], $left );
+
+				$installer->install();
+			}
+		);
+
+		$this->assertSame( [], $installer->missing() );
+	}
+
+	/**
 	 * A table dropped behind BerlinDB's back is found and made again.
 	 *
 	 * @return void

@@ -147,6 +147,9 @@ dropped while its version option stayed reads as current for ever.
 own upgrade: at most once an hour it looks for each table, forgets the
 version of any that is gone, and recreates it. `installer->tables_installed()`
 answers "can I query yet?" with one `SHOW TABLES`, and remembers only a yes.
+`installer->uninstall()`, from uninstall.php, drops every table with BerlinDB
+and clears the `_uninstalled` option BerlinDB leaves behind, so a deleted
+plugin leaves nothing; once a site on a network.
 
 ## The query base
 
