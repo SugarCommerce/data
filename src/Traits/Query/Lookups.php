@@ -67,6 +67,21 @@ trait Lookups {
 	private static bool $absent_ready = false;
 
 	/**
+	 * Ids as a list to look up: whole numbers above zero, each once, in the
+	 * order given.
+	 *
+	 *     Query::id_list( [ '3', 0, 3, -1, 7 ] ); // [ 3, 7 ]
+	 *
+	 * @param array<mixed> $ids The ids, as they came.
+	 *
+	 * @return array<int, int>
+	 * @since 1.0.0
+	 */
+	public static function id_list( array $ids ): array {
+		return array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn( int $id ): bool => $id > 0 ) ) );
+	}
+
+	/**
 	 * Rows by their ids, the ones not cached read in one query.
 	 *
 	 * Each is the row get_item() would return -- cut to the columns the

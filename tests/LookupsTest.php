@@ -311,4 +311,14 @@ final class LookupsTest extends TestCase {
 	public function test_no_ids_is_no_query(): void {
 		$this->assertSame( 0, self::counted( static fn() => ( new Widget() )->get_items_by_id( [ 0, '', -1 ] ) ) );
 	}
+
+	/**
+	 * An id list keeps whole numbers above zero, each once, in order.
+	 *
+	 * @return void
+	 */
+	public function test_an_id_list_is_positive_unique_and_ordered(): void {
+		$this->assertSame( [ 3, 7 ], Widget::id_list( [ '3', 0, 3, -1, 'x', 7, '7' ] ) );
+		$this->assertSame( [], Widget::id_list( [] ) );
+	}
 }
